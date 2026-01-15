@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>不動産実務スーパーアプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans JP', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#0f172a',   // Navy
+                        accent: '#3b82f6',    // Blue
+                        secondary: '#64748b', // Slate
+                        ai: '#8b5cf6',        // Purple for AI
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* カスタムスタイル */
+        body { -webkit-tap-highlight-color: transparent; }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        /* 下部ナビゲーション用 */
+        .nav-item {
+            @apply flex flex-col items-center justify-center py-2 text-xs text-slate-400 transition-colors cursor-pointer;
+        }
+        .nav-item.active {
+            @apply text-accent font-bold;
+        }
+        .nav-item.active i {
+            @apply mb-1 text-lg;
+        }
+        .nav-item i {
+            @apply mb-1 text-lg;
+        }
+        
+        /* スクロールバー非表示 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* AIローディング */
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid #fff;
+            border-bottom-color: transparent;
+            border-radius: 50%;
+            display: inline-block;
+            animation: rotation 1s linear infinite;
+        }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* モーダル */
+        dialog::backdrop {
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(2px);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-700 h-screen flex flex-col overflow-hidden">
+
+    <!-- ヘッダー -->
+    <header class="bg-primary text-white p-4 shadow-md z-50 shrink-0">
+        <div class="container mx-auto max-w-md flex items-center justify-between">
+            <h1 class="font-bold flex items-center gap-2">
+                <i class="fa-solid fa-building-user text-accent"></i>
+                Real Estate Pro
+            </h1>
+            <div class="flex items-center gap-3">
+                <span class="text-[10px] bg-slate-700 px-2 py-1 rounded text-slate-300">All-in-One</span>
+                <button onclick="openSettings()" class="text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツエリア (スクロール可能) -->
+    <main class="flex-1 overflow-y-auto no-scrollbar relative container mx-auto max-w-md bg-slate-50">
+        
+        <!-- ========================================== -->
+        <!-- TAB 1: 単位換算 (Converter) -->
+        <!-- ========================================== -->
+        <div id="view-converter" class="view-section p-4 space-y-6 pb-24">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                <h2 class="text-xs font-bold text-slate-400 mb-4 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-arrow-right-arrow-left"></i> 面積・坪・畳 換算
+                </h2>
+                
+                <!-- 平米入力 -->
+                <div class="mb-4 group">
+                    <label class="block text-xs font-bold mb-1 text-primary group-focus-within:text-accent transition">平米数 (㎡)</label>
+                    <div class="relative">
+                        <input type="number" id="input-sqm" oninput="calcFromSqm()" placeholder="60" class="w-full p-4 text-2xl font-bold border border-slate-200 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent outline-none transition bg-slate-50 text-primary">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">㎡</span>
+                    </div>
+                </div>
+
+                <div class="flex justify-center my-[-10px] relative z-10">
+                    <div class="bg-slate-100 rounded-full p-2 border border-slate-200 text-slate-400">
+                        <i class="fa-solid fa-arrow-down-up text-xs"></i>
+                    </div>
+                </div>
+
+                <!-- 坪入力 -->
+                <div class="mb-6 group">
+                    <label class="block text-xs font-bold mb-1 text-primary group-focus-within:text-accent transition">坪数 (つぼ)</label>
+                    <div class="relative">
+                        <input type="number" id="input-tsubo" oninput="calcFromTsubo()" placeholder="18.15" class="w-full p-4 text-2xl font-bold border border-slate-200 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent outline-none transition bg-slate-50 text-primary">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">坪</span>
+                    </div>
+                </div>
+
+                <!-- 畳数表示 -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 flex justify-between items-center">
+                    <span class="text-xs font-bold text-slate-500">畳数 (帖)</span>
+                    <span id="output-jo" class="text-xl font-bold text-primary">0.0 帖</span>
+                </div>
+                <p class="text-[10px] text-right text-slate-400 mt-2">※不動産広告基準 (1.62㎡/帖)</p>
+            </div>
+
+            <!-- 早見表 -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                <h3 class="text-xs font-bold mb-3 text-slate-400 uppercase">クイック早見表</h3>
+                <div class="overflow-hidden rounded-xl border border-slate-100">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-slate-500 font-medium">
+                            <tr><th class="p-3 font-normal text-xs">平米</th><th class="p-3 font-normal text-xs">坪</th><th class="p-3 font-normal text-xs">畳</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50">
+                            <tr onclick="setSqm(20)" class="cursor-pointer hover:bg-slate-50"><td class="p-3 font-bold text-primary">20㎡</td><td class="p-3">6.05</td><td class="p-3">12.3</td></tr>
+                            <tr onclick="setSqm(30)" class="cursor-pointer hover:bg-slate-50"><td class="p-3 font-bold text-primary">30㎡</td><td class="p-3">9.07</td><td class="p-3">18.5</td></tr>
+                            <tr onclick="setSqm(50)" class="cursor-pointer hover:bg-slate-50"><td class="p-3 font-bold text-primary">50㎡</td><td class="p-3">15.12</td><td class="p-3">30.8</td></tr>
+                            <tr onclick="setSqm(60)" class="cursor-pointer hover:bg-slate-50"><td class="p-3 font-bold text-primary">60㎡</td><td class="p-3">18.15</td><td class="p-3">37.0</td></tr>
+                            <tr onclick="setSqm(70)" class="cursor-pointer hover:bg-slate-50"><td class="p-3 font-bold text-primary">70㎡</td><td class="p-3">21.17</td><td class="p-3">43.2</td></tr>
+                            <tr onclick="setSqm(80)" class="cursor-pointer hover:bg-slate-50"><td class="p-3 font-bold text-primary">80㎡</td><td class="p-3">24.20</td><td class="p-3">49.3</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: 仕入れ査定 (Assessment) -->
+        <!-- ========================================== -->
+        <div id="view-assessment" class="view-section hidden p-4 space-y-6 pb-24">
+            <!-- 結果カード (Sticky) -->
+            <div class="bg-primary text-white p-6 rounded-2xl shadow-lg relative overflow-hidden sticky top-0 z-10 ring-4 ring-slate-50">
+                <div class="absolute -right-4 -top-4 text-white opacity-5 text-7xl"><i class="fa-solid fa-calculator"></i></div>
+                <h2 class="text-xs text-slate-300 mb-1 text-center font-bold tracking-wider">推奨仕入れ価格 (指値)</h2>
+                <div class="text-center mb-4">
+                    <span id="asm-result-price" class="text-4xl font-black tracking-tight font-sans">0</span>
+                    <span class="text-sm font-bold ml-1">万円</span>
+                </div>
+                <!-- 内訳 -->
+                <div class="grid grid-cols-2 gap-2 text-[10px] text-slate-300 border-t border-slate-700 pt-3">
+                    <div>販売: <span id="res-sales" class="text-white font-bold">0</span></div>
+                    <div>工事: <span id="res-reno" class="text-red-300">0</span></div>
+                    <div>利益: <span id="res-profit" class="text-red-300">0</span></div>
+                    <div>諸経費: <span id="res-expense" class="text-red-300">0</span></div>
+                </div>
+            </div>
+
+            <!-- ステップ1: 出口設定 -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                <div class="flex items-center gap-2 mb-4">
+                    <span class="bg-accent text-white text-[10px] font-bold px-2 py-1 rounded-md">STEP 1</span>
+                    <h2 class="text-sm font-bold text-primary">販売想定 (出口)</h2>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-1">平米数 (㎡)</label>
+                        <input type="number" id="asm-sqm" oninput="calcAssessment()" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg text-center font-bold outline-none focus:border-accent" placeholder="60">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-1">坪単価 (万円)</label>
+                        <input type="number" id="asm-tsubo-price" oninput="calcAssessment()" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg text-center font-bold outline-none focus:border-accent" placeholder="200">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ステップ2: コスト設定 -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                <div class="flex items-center gap-2 mb-4">
+                    <span class="bg-slate-600 text-white text-[10px] font-bold px-2 py-1 rounded-md">STEP 2</span>
+                    <h2 class="text-sm font-bold text-primary">コスト・利益</h2>
+                </div>
+
+                <div class="space-y-5">
+                    <!-- リノベ -->
+                    <div>
+                        <div class="flex justify-between items-end mb-2">
+                            <label class="text-xs font-bold text-slate-500">リノベーション費用 (万円)</label>
+                            <div class="flex gap-1">
+                                <button onclick="setRenoLevel(5)" class="text-[10px] bg-slate-100 px-2 py-1 rounded hover:bg-slate-200 text-slate-500">表層</button>
+                                <button onclick="setRenoLevel(15)" class="text-[10px] bg-accent text-white px-2 py-1 rounded shadow-sm">標準</button>
+                                <button onclick="setRenoLevel(22)" class="text-[10px] bg-slate-100 px-2 py-1 rounded hover:bg-slate-200 text-slate-500">フル</button>
+                            </div>
+                        </div>
+                        <input type="number" id="asm-reno-cost" oninput="calcAssessment()" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg font-bold outline-none focus:border-accent" placeholder="自動計算">
+                    </div>
+
+                    <!-- 利益率 -->
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-xs font-bold text-slate-500">目標粗利益率</label>
+                            <span id="margin-label" class="text-sm font-bold text-accent">15%</span>
+                        </div>
+                        <input type="range" id="asm-margin-rate" oninput="updateMarginLabel(); calcAssessment()" min="5" max="30" value="15" step="1" class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-accent">
+                    </div>
+
+                    <!-- 諸経費率 -->
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-50">
+                        <label class="text-xs font-bold text-slate-500">諸経費率 (仕入+販売)</label>
+                        <select id="asm-expense-rate" onchange="calcAssessment()" class="text-xs bg-slate-50 border border-slate-200 rounded p-1 font-bold text-slate-600">
+                            <option value="0.08">8% (標準)</option>
+                            <option value="0.06">6% (再販特例)</option>
+                            <option value="0.10">10% (保守的)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <button onclick="resetAssessment()" class="w-full py-3 text-xs font-bold text-slate-400 hover:text-slate-600 transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-rotate-right"></i> 入力をリセット
+            </button>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: 実務ガイド (Guide) -->
+        <!-- ========================================== -->
+        <div id="view-guide" class="view-section hidden p-4 space-y-6 pb-24">
+            
+            <div class="bg-primary text-white p-6 rounded-2xl shadow-md">
+                <h2 class="text-lg font-bold mb-2">不動産実務ナレッジ</h2>
+                <p class="text-xs text-slate-300 opacity-80">市場構造、税制、リスク管理の必須知識</p>
+            </div>
+
+            <!-- アコーディオンメニュー -->
+            <div class="space-y-3">
+                
+                <!-- Sec 1 -->
+                <details class="bg-white rounded-xl shadow-sm border border-slate-100 group">
+                    <summary class="p-4 font-bold text-sm cursor-pointer list-none flex justify-between items-center text-primary">
+                        <span><i class="fa-solid fa-sync text-accent mr-2"></i> ビジネスの仕組み</span>
+                        <i class="fa-solid fa-chevron-down text-slate-300 group-open:rotate-180 transition-transform"></i>
+                    </summary>
+                    <div class="px-4 pb-4 text-xs text-slate-600 leading-relaxed border-t border-slate-50 pt-2">
+                        <p class="mb-2"><strong class="text-primary">1. 仕入れ:</strong> 割安物件・要改修物件を取得。<br><strong class="text-primary">2. バリューアップ:</strong> リノベで価値向上。<br><strong class="text-primary">3. 販売:</strong> 保証付き住宅として売却。</p>
+                        <div class="bg-slate-50 p-2 rounded border border-slate-100 mt-2">
+                            <strong>収益の方程式:</strong><br>
+                            利益 = 販売価格 - (仕入価格 + 工事費 + 諸経費)
+                        </div>
+                    </div>
+                </details>
+
+                <!-- Sec 2 -->
+                <details class="bg-white rounded-xl shadow-sm border border-slate-100 group">
+                    <summary class="p-4 font-bold text-sm cursor-pointer list-none flex justify-between items-center text-primary">
+                        <span><i class="fa-solid fa-file-invoice-dollar text-accent mr-2"></i> 重要な税制特例</span>
+                        <i class="fa-solid fa-chevron-down text-slate-300 group-open:rotate-180 transition-transform"></i>
+                    </summary>
+                    <div class="px-4 pb-4 text-xs text-slate-600 leading-relaxed border-t border-slate-50 pt-2">
+                        <ul class="list-disc pl-4 space-y-1">
+                            <li><strong>不動産取得税の軽減:</strong> 取得後2年以内に改修・販売で大幅控除。</li>
+                            <li><strong>登録免許税の軽減:</strong> 移転登記（建物）税率が0.1%に軽減（通常2.0%）。</li>
+                            <li><strong>住宅ローン控除:</strong> 新耐震（昭和56年6月以降）なら適合。</li>
+                        </ul>
+                    </div>
+                </details>
+
+                <!-- Sec 3 -->
+                <details class="bg-white rounded-xl shadow-sm border border-slate-100 group">
+                    <summary class="p-4 font-bold text-sm cursor-pointer list-none flex justify-between items-center text-primary">
+                        <span><i class="fa-solid fa-triangle-exclamation text-accent mr-2"></i> 3大リスクと対策</span>
+                        <i class="fa-solid fa-chevron-down text-slate-300 group-open:rotate-180 transition-transform"></i>
+                    </summary>
+                    <div class="px-4 pb-4 text-xs text-slate-600 leading-relaxed border-t border-slate-50 pt-2">
+                        <ul class="space-y-2">
+                            <li><span class="text-red-500 font-bold">在庫リスク:</span> 6ヶ月等の期限で損切りルールを徹底。</li>
+                            <li><span class="text-red-500 font-bold">施工トラブル:</span> 事前インスペクションと予備費計上。</li>
+                            <li><span class="text-red-500 font-bold">市況変動:</span> 実需層向け物件に集中する。</li>
+                        </ul>
+                    </div>
+                </details>
+            </div>
+
+            <!-- PDFダウンロードリンクなど -->
+            <div class="text-center mt-8">
+                <p class="text-[10px] text-slate-400">© 2025 Real Estate Pro Guide</p>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 4: AIツール (AI Tools) -->
+        <!-- ========================================== -->
+        <div id="view-ai" class="view-section hidden p-4 space-y-6 pb-24">
+            
+            <div class="bg-gradient-to-r from-violet-600 to-indigo-600 text-white p-6 rounded-2xl shadow-lg">
+                <h2 class="text-lg font-bold mb-1 flex items-center gap-2"><i class="fa-solid fa-wand-magic-sparkles"></i> AI 業務アシスタント</h2>
+                <p class="text-xs text-white opacity-80">Gemini Pro搭載。業務を自動化・効率化。</p>
+            </div>
+
+            <!-- Tool 1: Copy -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                <h3 class="text-sm font-bold text-ai mb-3 flex items-center gap-2"><i class="fa-solid fa-pen-nib"></i> 物件コピー生成</h3>
+                <div class="space-y-3">
+                    <input type="text" id="ai-copy-spec" class="w-full p-2 text-xs border border-slate-200 rounded-lg bg-slate-50" placeholder="例: 築20年 2LDKマンション">
+                    <input type="text" id="ai-copy-loc" class="w-full p-2 text-xs border border-slate-200 rounded-lg bg-slate-50" placeholder="例: 渋谷駅 徒歩5分">
+                    <textarea id="ai-copy-points" class="w-full p-2 text-xs border border-slate-200 rounded-lg bg-slate-50 h-16 resize-none" placeholder="アピール点: フルリノベ済、南向き..."></textarea>
+                    
+                    <button onclick="generateCopy()" id="btn-copy" class="w-full py-2 bg-ai text-white rounded-lg text-xs font-bold shadow-md hover:opacity-90 transition flex justify-center items-center gap-2">
+                        <span>作成する</span>
+                    </button>
+                    
+                    <div id="res-copy" class="hidden p-3 bg-violet-50 text-slate-700 text-xs rounded-lg whitespace-pre-wrap border border-violet-100"></div>
+                </div>
+            </div>
+
+            <!-- Tool 2: Advisor -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                <h3 class="text-sm font-bold text-ai mb-3 flex items-center gap-2"><i class="fa-solid fa-robot"></i> 買取再販AI相談</h3>
+                <div class="space-y-3">
+                    <textarea id="ai-ask-text" class="w-full p-3 text-xs border border-slate-200 rounded-lg bg-slate-50 h-24 resize-none" placeholder="例: 買取再販の税制メリットについて教えて..."></textarea>
+                    
+                    <button onclick="askAdvisor()" id="btn-ask" class="w-full py-2 bg-ai text-white rounded-lg text-xs font-bold shadow-md hover:opacity-90 transition flex justify-center items-center gap-2">
+                        <span>相談する</span>
+                    </button>
+                    
+                    <div id="res-ask" class="hidden p-3 bg-violet-50 text-slate-700 text-xs rounded-lg whitespace-pre-wrap border border-violet-100"></div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- 下部ナビゲーション (Bottom Tab Bar) -->
+    <nav class="bg-white border-t border-slate-200 fixed bottom-0 w-full z-50 h-16 pb-safe">
+        <div class="container mx-auto max-w-md h-full grid grid-cols-4">
+            <button onclick="switchView('converter')" class="nav-item active" id="nav-converter">
+                <i class="fa-solid fa-calculator"></i>
+                <span>換算</span>
+            </button>
+            <button onclick="switchView('assessment')" class="nav-item" id="nav-assessment">
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+                <span>査定</span>
+            </button>
+            <button onclick="switchView('guide')" class="nav-item" id="nav-guide">
+                <i class="fa-solid fa-book-open"></i>
+                <span>ガイド</span>
+            </button>
+            <button onclick="switchView('ai')" class="nav-item" id="nav-ai">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>AI支援</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 設定モーダル -->
+    <dialog id="settings-modal" class="rounded-xl shadow-2xl border border-slate-200 p-0 w-full max-w-sm backdrop:bg-gray-800/50">
+        <div class="p-6">
+            <h3 class="font-bold text-lg text-primary mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-gear text-slate-400"></i> 設定
+            </h3>
+            
+            <div class="mb-4">
+                <label class="block text-xs font-bold text-slate-500 mb-1">Gemini API Key</label>
+                <input type="password" id="setting-api-key" class="w-full p-3 border border-slate-300 rounded-lg text-sm" placeholder="AI機能を利用する場合に入力">
+                <p class="text-[10px] text-slate-400 mt-1">※キーはブラウザ内にのみ保存されます</p>
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-[10px] text-accent underline mt-1 block">APIキーを取得する (Google AI Studio)</a>
+            </div>
+
+            <div class="flex gap-2 justify-end mt-6">
+                <button onclick="closeSettings()" class="px-4 py-2 text-sm text-slate-500 hover:bg-slate-50 rounded-lg">キャンセル</button>
+                <button onclick="saveSettings()" class="px-4 py-2 text-sm bg-primary text-white rounded-lg shadow hover:bg-slate-800">保存する</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Logic Script -->
+    <script type="module">
+        // ==========================================
+        // 0. Settings Logic
+        // ==========================================
+        window.openSettings = function() {
+            const modal = document.getElementById('settings-modal');
+            const currentKey = localStorage.getItem('gemini_api_key') || "";
+            document.getElementById('setting-api-key').value = currentKey;
+            modal.showModal();
+        }
+
+        window.closeSettings = function() {
+            document.getElementById('settings-modal').close();
+        }
+
+        window.saveSettings = function() {
+            const key = document.getElementById('setting-api-key').value;
+            localStorage.setItem('gemini_api_key', key);
+            alert("設定を保存しました");
+            closeSettings();
+        }
+
+        const getApiKey = () => localStorage.getItem('gemini_api_key') || "";
+
+        // ==========================================
+        // 1. Navigation Logic
+        // ==========================================
+        window.switchView = function(viewName) {
+            // Hide all sections
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            // Deactivate all nav items
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active', 'text-accent', 'font-bold'));
+            
+            // Show target
+            document.getElementById('view-' + viewName).classList.remove('hidden');
+            
+            // Activate nav
+            const nav = document.getElementById('nav-' + viewName);
+            nav.classList.add('active');
+            
+            // Color adjustments
+            if(viewName === 'ai') {
+                nav.classList.add('text-ai'); // Purple for AI
+                nav.classList.remove('text-accent');
+            }
+        }
+
+        // ==========================================
+        // 2. Converter Logic
+        // ==========================================
+        window.calcFromSqm = function() {
+            const sqm = parseFloat(document.getElementById('input-sqm').value);
+            if (isNaN(sqm)) {
+                document.getElementById('input-tsubo').value = '';
+                document.getElementById('output-jo').innerText = '0.0 帖';
+                return;
+            }
+            document.getElementById('input-tsubo').value = (sqm * 0.3025).toFixed(2);
+            document.getElementById('output-jo').innerText = (sqm / 1.62).toFixed(1) + ' 帖';
+        }
+
+        window.calcFromTsubo = function() {
+            const tsubo = parseFloat(document.getElementById('input-tsubo').value);
+            if (isNaN(tsubo)) {
+                document.getElementById('input-sqm').value = '';
+                document.getElementById('output-jo').innerText = '0.0 帖';
+                return;
+            }
+            const sqm = tsubo * 3.30578;
+            document.getElementById('input-sqm').value = sqm.toFixed(2);
+            document.getElementById('output-jo').innerText = (sqm / 1.62).toFixed(1) + ' 帖';
+        }
+
+        window.setSqm = function(val) {
+            document.getElementById('input-sqm').value = val;
+            window.calcFromSqm();
+            document.getElementById('view-converter').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // ==========================================
+        // 3. Assessment Logic
+        // ==========================================
+        window.updateMarginLabel = function() {
+            document.getElementById('margin-label').innerText = document.getElementById('asm-margin-rate').value + '%';
+        }
+
+        window.setRenoLevel = function(unitPrice) {
+            const sqm = parseFloat(document.getElementById('asm-sqm').value);
+            if (!isNaN(sqm)) {
+                document.getElementById('asm-reno-cost').value = Math.round(sqm * unitPrice);
+                window.calcAssessment();
+            } else {
+                alert("先に平米数を入力してください");
+            }
+        }
+
+        window.calcAssessment = function() {
+            const sqm = parseFloat(document.getElementById('asm-sqm').value) || 0;
+            const tsuboPrice = parseFloat(document.getElementById('asm-tsubo-price').value) || 0;
+            let renoCost = parseFloat(document.getElementById('asm-reno-cost').value) || 0;
+            const marginRate = parseFloat(document.getElementById('asm-margin-rate').value) / 100;
+            const expenseRate = parseFloat(document.getElementById('asm-expense-rate').value);
+
+            const tsubo = sqm * 0.3025;
+            const salesPrice = Math.round(tsubo * tsuboPrice);
+
+            if (salesPrice === 0) return;
+
+            const profit = Math.round(salesPrice * marginRate);
+            const expense = Math.round(salesPrice * expenseRate);
+            const purchasePrice = salesPrice - (profit + renoCost + expense);
+
+            document.getElementById('asm-result-price').innerText = purchasePrice > 0 ? purchasePrice.toLocaleString() : "0";
+            
+            document.getElementById('res-sales').innerText = salesPrice.toLocaleString();
+            document.getElementById('res-reno').innerText = renoCost.toLocaleString();
+            document.getElementById('res-profit').innerText = profit.toLocaleString();
+            document.getElementById('res-expense').innerText = expense.toLocaleString();
+        }
+
+        window.resetAssessment = function() {
+            document.getElementById('asm-sqm').value = '';
+            document.getElementById('asm-tsubo-price').value = '';
+            document.getElementById('asm-reno-cost').value = '';
+            document.getElementById('asm-result-price').innerText = '0';
+            document.getElementById('res-sales').innerText = '0';
+            document.getElementById('res-reno').innerText = '0';
+            document.getElementById('res-profit').innerText = '0';
+            document.getElementById('res-expense').innerText = '0';
+        }
+
+        // ==========================================
+        // 4. AI Logic (Gemini API)
+        // ==========================================
+        
+        async function callGemini(prompt, btnId, resId, btnText) {
+            const btn = document.getElementById(btnId);
+            const resDiv = document.getElementById(resId);
+            const apiKey = getApiKey();
+            
+            if(!apiKey) { 
+                alert("設定画面からAPIキーを入力してください"); 
+                openSettings();
+                return; 
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> 生成中...';
+            resDiv.classList.add('hidden');
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = { contents: [{ parts: [{ text: prompt }] }] };
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                
+                if (data.error) throw new Error(data.error.message);
+
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "エラーが発生しました";
+                
+                resDiv.innerText = text;
+                resDiv.classList.remove('hidden');
+            } catch (e) {
+                alert("エラーが発生しました: " + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = btnText;
+            }
+        }
+
+        window.generateCopy = function() {
+            const spec = document.getElementById('ai-copy-spec').value;
+            const loc = document.getElementById('ai-copy-loc').value;
+            const pts = document.getElementById('ai-copy-points').value;
+            if(!spec) { alert("物件情報を入力してください"); return; }
+            
+            const prompt = `あなたはプロの不動産コピーライターです。以下の物件の「キャッチコピー(30文字以内)」と「紹介文(150文字程度)」を作成してください。\n物件: ${spec}\n立地: ${loc}\n特徴: ${pts}`;
+            callGemini(prompt, 'btn-copy', 'res-copy', '<span>作成する</span>');
+        }
+
+        window.askAdvisor = function() {
+            const q = document.getElementById('ai-ask-text').value;
+            if(!q) { alert("質問を入力してください"); return; }
+            
+            const prompt = `あなたは不動産買取再販のプロコンサルタントです。以下の質問に簡潔に、専門的知見を交えて答えてください。\n質問: ${q}`;
+            callGemini(prompt, 'btn-ask', 'res-ask', '<span>相談する</span>');
+        }
+
+    </script>
+</body>
+</html>
